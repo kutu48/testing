@@ -1,0 +1,970 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>QC Auto Swipe Dashboard - Stable Mode</title>
+
+<link rel="stylesheet" href="https://unpkg.com/swiper/swiper-bundle.min.css">
+<script src="https://unpkg.com/swiper/swiper-bundle.min.js"></script>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels"></script>
+
+<style>
+/* ================= GLOBAL RESET ================= */
+html, body {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  overflow: hidden; /* NO SCROLL */
+}
+
+body {
+  font-family: Arial;
+  background: #f4f6f8;
+  cursor: none;
+}
+
+/* ================= HEADER ================= */
+#header {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 36px;
+  background: #1e88e5;
+  color: #fff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  z-index: 1000;
+}
+
+/* ================= TITLE ================= */
+#globalTitle {
+  position: fixed;
+  top: 36px;
+  left: 0;
+  right: 0;
+  height: 42px;
+  text-align: center;
+  font-size: 22px;
+  font-weight: bold;
+  background: #f4f6f8;
+  padding: 6px 0;
+  z-index: 900;
+}
+
+/* ================= SWIPER ================= */
+.swiper {
+  width: 100%;
+  height: 100%;
+  padding-top: 78px; /* header + title */
+}
+
+.swiper-slide {
+  height: calc(100vh - 78px);
+  padding: 12px;
+  box-sizing: border-box;
+}
+
+/* ================= CARD ================= */
+.card {
+  background: #fff;
+  padding: 10px;
+  border-radius: 8px;
+  box-shadow: 0 2px 6px rgba(0,0,0,.15);
+  display: flex;
+  flex-direction: column;
+  min-height: 0; /* 🔥 WAJIB untuk grid/flex child */
+}
+
+.card h3 {
+  margin: 0 0 6px 0;
+  font-size: 14px;
+}
+
+/* ================= CHART ================= */
+.card canvas {
+  flex: 1;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* ================= TABLE ================= */
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+}
+
+th, td {
+  border: 1px solid #1976d2;
+  padding: 6px;
+  text-align: center;
+}
+
+th {
+  background: #1976d2;
+  color: #fff;
+}
+
+.top3 {
+  background: #ffebee;
+  color: #c62828;
+  font-weight: bold;
+}
+
+/* ================= FILTER BAR ================= */
+.filter-bar {
+  margin-bottom: 8px;
+}
+.filter-bar button {
+  margin-right: 6px;
+}
+
+/* ================= HEATMAP ================= */
+.heatmap {
+  flex: 1;
+  display: grid;
+
+  /* 🔥 AUTO ADAPT */
+  grid-template-columns: repeat(auto-fit, minmax(70px, 1fr));
+  gap: 6px;
+
+  overflow-y: auto;
+  min-height: 0;
+}
+
+.heatmap div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  border-radius: 5px;
+  font-size: clamp(9px, 1vw, 12px); /* 🔥 auto kecil */
+  line-height: 1.1;
+  border-radius: 5px;
+  font-weight: bold;
+  color: #000;
+  text-align: center;
+  min-height: 36px;
+}
+
+
+/* ================= SETTINGS ================= */
+#settingsBtn {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  z-index: 1500;
+  background: #1976d2;
+  color: #fff;
+  border: none;
+  border-radius: 50%;
+  width: 44px;
+  height: 44px;
+  font-size: 20px;
+}
+
+#settingsPopup {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.4);
+  z-index: 2000;
+}
+
+#settingsBox {
+  background: #fff;
+  width: 340px;
+  margin: 60px auto;
+  padding: 16px;
+  border-radius: 8px;
+}
+
+#settingsBox input {
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 6px;
+}
+
+/* ================= IFRAME ================= */
+iframe {
+  width: 100%;
+  height: calc(100vh - 90px);
+  border: none;
+}
+
+/* =================================================
+   DASHBOARD LAYOUT (INI KUNCI FIX LU)
+   ================================================= */
+
+/* Container utama */
+.dashboard.vertical {
+  display: grid;
+  grid-template-rows: 1fr 0.9fr; /* ATAS | HEATMAP */
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+}
+
+/* Row atas: chart + table (EQUAL HEIGHT) */
+.dashboard.vertical .row.top {
+  display: grid;
+  grid-template-columns: 1fr 1fr; /* CHART | TABLE */
+  gap: 12px;
+  height: 100%;
+  min-height: 0;
+}
+
+/* Pastikan semua card ngisi cell grid */
+.dashboard.vertical .row.top .card,
+.dashboard.vertical .heatmap-card {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Heatmap card */
+.heatmap-card {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 3Table */
+.dashboard.trend-3col{
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  height: 100%;
+}
+.chart-box {
+  flex: 1;          /* isi sisa tinggi card */
+  min-height: 0;    /* wajib untuk flex child */
+  position: relative;
+}
+
+.chart-box canvas {
+  width: 100% !important;
+  height: 100% !important;
+}
+.table-box {
+  flex: 1;           /* 🔥 ngisi sisa tinggi card */
+  min-height: 0;     /* 🔥 wajib untuk flex child */
+  overflow-y: auto;  /* scroll kalau table panjang */
+}
+
+.table-box table {
+  width: 100%;
+}
+</style>
+</head>
+
+<body>
+
+<div id="header">
+  <div>QC AUTO DASHBOARD</div>
+  <div id="statusText">Last Update: - | Next Update: -</div>
+</div>
+
+<div id="globalTitle">-</div>
+
+<button id="settingsBtn" onclick="openSettings()">⚙</button>
+
+<div id="settingsPopup">
+  <div id="settingsBox">
+    <h3>Pengaturan Dashboard</h3>
+
+    Refresh Data (menit)
+    <input type="number" id="dataRefreshInput" min="1">
+
+    Swipe Delay (detik)
+    <input type="number" id="swipeDelayInput" min="5">
+
+    <hr>
+    <b>TDR Threshold (Quality Rate %)</b>
+    Hijau ≥
+    <input type="number" id="tdrGreenInput" min="0" max="100">
+    Kuning ≥
+    <input type="number" id="tdrYellowInput" min="0" max="100">
+
+    <hr>
+    Web URL 1 <input id="url1">
+    Web URL 2 <input id="url2">
+    Web URL 3 <input id="url3">
+
+    <button onclick="saveSettings()">Simpan</button>
+    <button onclick="closeSettings()">Batal</button>
+  </div>
+</div>
+
+<div class="swiper">
+  <div class="swiper-wrapper" id="slides"></div>
+</div>
+
+<script>
+Chart.register(ChartDataLabels);
+
+/* ================= CONFIG ================= */
+const DATA_SECTIONS = [
+  { name:'SHADOW', url:'https://opensheet.elk.sh/1OQiqtG9-NDDCmvJvmBjdUNGCiMXmL5vNqfp7Gf5h728/DATA' },
+  { name:'FCA', url:'https://opensheet.elk.sh/1yzP3SdY9qJRQ92uk85jlm3PytljpYxotVHcMlCbGl8Y/DATA' },
+  { name:'MIDDLE', url:'MIDDLE_SHEET_URL' }
+];
+
+const EXCLUDE_COLUMNS = [
+  'Date time','LINE','QC NAME','KP','STYLE','COLOR','SIZE',
+  'DEFECT AREA','CHECKED BY','TOTAL INSPEKSI','Picture'
+];
+
+let settings = {
+  dataRefresh:20,
+  swipeDelay:30,
+  urls:['','',''],
+  tdrGreen:95,
+  tdrYellow:85
+};
+
+if(localStorage.dashboardSettings){
+  settings = JSON.parse(localStorage.dashboardSettings);
+}
+
+/* ================= GLOBAL ================= */
+let swiper;
+let charts = {};
+let ALL_RAW_DATA = [];
+let refreshTimer;
+
+/* ================= UTIL ================= */
+function filterByTime(data,mode){
+  const now = new Date();
+  let start;
+
+  if(mode==='daily'){
+    start = new Date(now);
+    start.setHours(0,0,0,0);
+  }
+
+  if(mode==='weekly'){
+  start = new Date(now);
+  const day = now.getDay() || 7; // Minggu = 7
+  start.setDate(now.getDate() - day + 1);
+  start.setHours(0,0,0,0);
+}
+
+  if(mode==='monthly'){
+    start = new Date(now.getFullYear(), now.getMonth(), 1);
+  }
+
+  return data.filter(r=>{
+    const d = new Date(r["Date time"].replace(' ','T'));
+    return !isNaN(d) && d >= start && d <= now;
+  });
+}
+
+
+function getTdrColor(qr){
+  if(qr>=settings.tdrGreen) return '#2e7d32';
+  if(qr>=settings.tdrYellow) return '#f9a825';
+  return '#c62828';
+}
+
+/* ================= AGGREGATE ================= */
+function aggregateSummary(data){
+  let line = {}, defect = {};
+  let totalInspection = 0, totalDefect = 0;
+
+  data.forEach(r=>{
+    totalInspection += Number(r["TOTAL INSPEKSI"] || 0);
+
+    let defectCount = 0;
+
+    Object.keys(r).forEach(k=>{
+      if(EXCLUDE_COLUMNS.includes(k)) return;
+
+      const v = Number(r[k]);
+      if(!isNaN(v) && v > 0){
+        defectCount += v;                 // untuk defect per line
+        defect[k] = (defect[k] || 0) + v; // untuk top defect
+        totalDefect += v;                 // total defect
+      }
+    });
+
+    if(r.LINE){
+      line[r.LINE] = (line[r.LINE] || 0) + defectCount;
+    }
+  });
+
+  return { line, defect, totalInspection, totalDefect };
+}
+
+/* ================= TREN================= */
+function getWeekKey(d){
+  const first = new Date(d.getFullYear(), 0, 1);
+  const days = Math.floor((d - first) / 86400000);
+  const week = Math.ceil((days + first.getDay() + 1) / 7);
+  return `${d.getFullYear()}-W${week}`;
+}
+
+
+function aggregateTrend(data, mode){
+  const result = {};
+
+  data.forEach(r=>{
+    const prodLine = r.LINE || 'UNKNOWN'; //
+    const d = new Date(r["Date time"].replace(' ','T'));
+    if(isNaN(d)) return;
+
+    let key;
+    if(mode==='daily'){
+      key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+    }
+    if(mode==='weekly'){
+      key = getWeekKey(d);
+    }
+    if(mode==='monthly'){
+      key = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+    }
+
+    if(!result[prodLine]) result[prodLine] = {};
+    if(!result[prodLine][key]) result[prodLine][key] = { ins:0, def:0 };
+
+    result[prodLine][key].ins += Number(r["TOTAL INSPEKSI"]||0);
+
+    Object.keys(r).forEach(k=>{
+      if(EXCLUDE_COLUMNS.includes(k)) return;
+      const v = Number(r[k]);
+      if(!isNaN(v) && v > 0){
+        result[prodLine][key].def += v;
+      }
+    });
+  });
+
+  return result;
+}
+
+
+
+function calcQR(ins,def){
+  return ins ? +(100 - (def/ins)*100).toFixed(2) : 100;
+}
+
+
+/* ================= SLIDES ================= */
+function createSummarySlide(title, id){
+  return `
+  <div class="swiper-slide" data-title="${title}">
+    <div class="dashboard vertical">
+
+      <!-- ROW ATAS: CHART + TABLE -->
+      <div class="row top">
+
+        <!-- CHART -->
+        <div class="card">
+          <h3>Defect per Line</h3>
+
+          <div class="chart-box">
+            <canvas id="${id}-chart"></canvas>
+          </div>
+        </div>
+
+        <!-- TABLE + SUMMARY -->
+        <div class="card">
+          <h3>Top 10 Defect Reason</h3>
+
+          <!-- SUMMARY (TOTAL | DEF | QR) -->
+          <div id="${id}-summary"
+               style="font-weight:bold;margin-bottom:6px;">
+            -
+          </div>
+
+          <div class="table-box">
+            <div id="${id}-table"></div>
+            </div>
+        </div>
+
+      </div>
+
+      <!-- HEATMAP BAWAH -->
+      <div class="card heatmap-card">
+        <h3>Heatmap Defect Area</h3>
+        <div id="${id}-heatmap" class="heatmap"></div>
+      </div>
+
+    </div>
+  </div>`;
+}
+
+/* ================= tren slide================= */
+function createTrendSlide(title, id){
+  return `
+  <div class="swiper-slide" data-title="${title}">
+    <div class="dashboard trend-3col">
+
+      ${['MIDDLE','SHADOW','FCA'].map(sec => `
+        <div class="card">
+          <h3>${sec}</h3>
+
+          <!-- SUMMARY MINI -->
+          <div id="${id}-${sec}-summary"
+               style="font-weight:bold;margin-bottom:6px;">
+            -
+          </div>
+
+          <!-- TOP 5 TABLE -->
+          <div id="${id}-${sec}-table"></div>
+
+          <!-- HEATMAP -->
+          <div id="${id}-${sec}-heatmap"
+               class="heatmap"
+               style="margin-top:8px;"></div>
+        </div>
+      `).join('')}
+
+    </div>
+  </div>`;
+}
+
+
+/*====FUNGSI SUMMARY MINI======*/
+function renderMiniSummary(id, data){
+  let totalInspection = 0;
+  let totalDefect = 0;
+
+  data.forEach(r=>{
+    totalInspection += Number(r["TOTAL INSPEKSI"] || 0);
+
+    Object.keys(r).forEach(k=>{
+      if(EXCLUDE_COLUMNS.includes(k)) return;
+      const v = Number(r[k]);
+      if(!isNaN(v) && v > 0) totalDefect += v;
+    });
+  });
+
+  const qr = totalInspection
+    ? +(100 - (totalDefect / totalInspection) * 100).toFixed(2)
+    : 100;
+
+  const color = getTdrColor(qr);
+
+  const el = document.getElementById(id);
+  if(el){
+    el.innerHTML = `
+  TOTAL CHECK: ${totalInspection}
+  | DEF: ${totalDefect}
+  | <span style="color:${color};font-weight:bold">
+      QR: ${qr}%
+    </span>
+`;
+  }
+}
+
+
+
+function createTop5AllLineSlide(){
+  return `
+  <div class="swiper-slide"
+       data-title="TOP 5 DEFECT PER LINE (ALL SECTION)">
+    <div class="filter-bar">
+      <button onclick="renderTop5AllLine('daily')">Daily</button>
+      <button onclick="renderTop5AllLine('weekly')">Weekly</button>
+      <button onclick="renderTop5AllLine('monthly')">Monthly</button>
+    </div>
+    <div id="top5AllLine"></div>
+  </div>`;
+}
+
+function renderHeatmap(id,data){
+  const areaMap={};
+
+  data.forEach(r=>{
+    const area=r["DEFECT AREA"]||"UNKNOWN";
+    Object.keys(r).forEach(k=>{
+      if(EXCLUDE_COLUMNS.includes(k)) return;
+      const v=Number(r[k]);
+      if(v>0){
+        areaMap[area]=(areaMap[area]||0)+v;
+      }
+    });
+  });
+
+  const max=Math.max(...Object.values(areaMap),1);
+  let html='';
+
+  Object.entries(areaMap).forEach(([area,val])=>{
+    const ratio=val/max;
+    const color = ratio>0.66 ? '#e53935'
+                : ratio>0.33 ? '#fbc02d'
+                : '#43a047';
+
+    html+=`
+      <div style="background:${color}">
+        ${area}<br>${val}
+      </div>`;
+  });
+
+  if(Object.keys(areaMap).length===0){
+  document.getElementById(id+'-heatmap').innerHTML =
+    '<div style="background:#e0e0e0">NO DEFECT</div>';
+  return;
+}
+
+
+  const el = document.getElementById(id+'-heatmap');
+if(el) el.innerHTML = html;
+}
+
+
+
+/* ================= RENDER SUMMARY ================= */
+function renderSummary(id,data){
+  const { line, defect, totalInspection, totalDefect } = aggregateSummary(data);
+
+  /* ===== DEFECT PER LINE CHART ===== */
+  const chartEl = document.getElementById(id+'-chart');
+  if(chartEl){
+    if(!charts[id]){
+      charts[id] = new Chart(chartEl,{
+        type:'bar',
+        data:{
+          labels:Object.keys(line),
+          datasets:[{
+            data:Object.values(line),
+            backgroundColor:'#64b5f6'
+          }]
+        },
+        options:{
+          maintainAspectRatio:false,   // 🔥 FIX penting
+          plugins:{
+            datalabels:{ anchor:'end', align:'top' }
+          }
+        }
+      });
+    }else{
+      charts[id].data.labels = Object.keys(line);
+      charts[id].data.datasets[0].data = Object.values(line);
+      charts[id].update();
+    }
+  }
+
+  /* ===== SUMMARY TEXT (SAFE) ===== */
+  const tdr = totalInspection ? (totalDefect / totalInspection) * 100 : 0;
+  const qr  = 100 - tdr;
+  const color = getTdrColor(qr);
+
+  const summaryEl = document.getElementById(id+'-summary');
+  if(summaryEl){
+    summaryEl.innerHTML = `
+  TOTAL CHECK: ${totalInspection}
+  | DEF: ${totalDefect}
+  | <span style="color:${color};font-weight:bold">
+      QR: ${qr.toFixed(2)}%
+    </span>
+`;
+  }
+
+  /* ===== TOP 10 DEFECT TABLE ===== */
+  const tableEl = document.getElementById(id+'-table');
+  if(tableEl){
+    const top = Object.entries(defect)
+      .sort((a,b)=>b[1]-a[1])
+      .slice(0,10);
+
+    let html =
+      '<table>' +
+      '<tr><th>Rank</th><th>Defect</th><th>Qty</th><th>%</th></tr>';
+
+    top.forEach((d,i)=>{
+      const pct = totalInspection
+        ? ((d[1]/totalInspection)*100).toFixed(2)
+        : '0.00';
+
+      html += `
+        <tr class="${i<3?'top3':''}">
+          <td>${i+1}</td>
+          <td>${d[0]}</td>
+          <td>${d[1]}</td>
+          <td>${pct}%</td>
+        </tr>`;
+    });
+
+    tableEl.innerHTML = html + '</table>';
+  }
+}
+
+
+/* ================= TOP 5 ALL LINE ================= */
+function renderTop5AllLine(mode){
+  const data=filterByTime(ALL_RAW_DATA,mode);
+  const map={};
+
+  data.forEach(r=>{
+    const line=r.LINE||'UNKNOWN';
+    if(!map[line]) map[line]={};
+    Object.keys(r).forEach(k=>{
+      if(EXCLUDE_COLUMNS.includes(k)) return;
+      const v=Number(r[k]);
+      if(!isNaN(v)&&v>0){
+        map[line][k]=(map[line][k]||0)+v;
+      }
+    });
+  });
+
+  let html='';
+  Object.keys(map).sort().forEach(line=>{
+    const top5=Object.entries(map[line]).sort((a,b)=>b[1]-a[1]).slice(0,5);
+    html+=`<h3>${line}</h3>
+      <table><tr><th>Rank</th><th>Defect</th><th>Qty</th></tr>`;
+    top5.forEach((d,i)=>{
+      html+=`<tr class="${i<3?'top3':''}">
+        <td>${i+1}</td><td>${d[0]}</td><td>${d[1]}</td>
+      </tr>`;
+    });
+    html+='</table><br>';
+  });
+  document.getElementById('top5AllLine').innerHTML=html;
+}
+
+function renderTrendTableTop5(id, data){
+  const tableEl = document.getElementById(id + '-table');
+  if(!tableEl) return;
+
+  const defectMap = {};
+  let totalInspection = 0;
+
+  data.forEach(r=>{
+    totalInspection += Number(r["TOTAL INSPEKSI"] || 0);
+
+    Object.keys(r).forEach(k=>{
+      if(EXCLUDE_COLUMNS.includes(k)) return;
+      const v = Number(r[k]);
+      if(!isNaN(v) && v > 0){
+        defectMap[k] = (defectMap[k] || 0) + v;
+      }
+    });
+  });
+
+  const top5 = Object.entries(defectMap)
+    .sort((a,b)=>b[1]-a[1])
+    .slice(0,5);
+
+  if(top5.length === 0){
+    tableEl.innerHTML = '<div>No Defect</div>';
+    return;
+  }
+
+  let html = `
+    <table>
+      <tr>
+        <th>Rank</th>
+        <th>Defect</th>
+        <th>Qty</th>
+        <th>%</th>
+      </tr>`;
+
+  top5.forEach((d,i)=>{
+    const pct = totalInspection
+      ? ((d[1]/totalInspection)*100).toFixed(2)
+      : '0.00';
+
+    html += `
+      <tr class="${i<3?'top3':''}">
+        <td>${i+1}</td>
+        <td>${d[0]}</td>
+        <td>${d[1]}</td>
+        <td>${pct}%</td>
+      </tr>`;
+  });
+
+  html += '</table>';
+  tableEl.innerHTML = html;
+}
+
+
+
+/* ================= BUILD ONCE (FINAL & STABLE) ================= */
+async function buildDashboardOnce(){
+  const wrapper = document.getElementById('slides');
+  wrapper.innerHTML = '';
+
+
+/* ================= SUMMARY SLIDES (WAJIB LENGKAP) ================= */
+DATA_SECTIONS.forEach(cfg=>{
+  ['daily','weekly','monthly'].forEach(mode=>{
+    wrapper.innerHTML += createSummarySlide(
+      `${cfg.name} SUMMARY ${mode.toUpperCase()}`,
+      `${cfg.name}-${mode}`
+    );
+  });
+});
+
+
+/* ================= TREND SLIDES PER SECTION & LINE ================= */
+const PRODUCTION_LINES = [
+  'LINE 1','LINE 2','LINE 3','LINE 4','LINE 5','LINE 6'
+];
+
+PRODUCTION_LINES.forEach(line=>{
+  ['daily','weekly','monthly'].forEach(mode=>{
+    wrapper.innerHTML += createTrendSlide(
+      `${line} TREND ${mode.toUpperCase()}`,
+      `trend-${line.replace(' ','')}-${mode}`
+    );
+  });
+});
+
+  /* ===== TOP 5 ALL LINE SLIDE ===== */
+  wrapper.innerHTML += createTop5AllLineSlide();
+
+  /* ===== WEB URL SLIDES ===== */
+  settings.urls.forEach(url => {
+    if (url && url.trim() !== '') {
+      wrapper.innerHTML += `
+        <div class="swiper-slide" data-title="WEB VIEW">
+          <iframe src="${url}"></iframe>
+        </div>
+      `;
+    }
+  });
+
+  /* ===== INIT SWIPER (ONE TIME ONLY) ===== */
+  swiper = new Swiper('.swiper', {
+    loop: true,
+    effect: 'fade',
+    autoplay: {
+      delay: settings.swipeDelay * 1000,
+      disableOnInteraction: false
+    },
+    speed: 1200,
+    on: {
+      slideChangeTransitionStart() {
+        const slide = swiper.slides[swiper.activeIndex];
+        document.getElementById('globalTitle').innerText =
+          slide.getAttribute('data-title') || '';
+      }
+    }
+  });
+
+  /* ===== SET INITIAL TITLE ===== */
+  setTimeout(() => {
+    const slide = swiper.slides[swiper.activeIndex];
+    document.getElementById('globalTitle').innerText =
+      slide.getAttribute('data-title') || '';
+  }, 100);
+}
+
+
+/* ================= REFRESH DATA ONLY (FINAL – CLEAN) ================= */
+async function refreshDataOnly(){
+  ALL_RAW_DATA = [];
+
+  /* ================= FETCH SEMUA DATA ================= */
+  for(const cfg of DATA_SECTIONS){
+
+    if(!cfg.url || !cfg.url.startsWith('http')){
+      console.warn(`Skip section ${cfg.name}: URL invalid`);
+      continue;
+    }
+
+    let raw = [];
+    try{
+      raw = await fetch(cfg.url).then(r=>r.json());
+    }catch(err){
+      console.error(`Fetch failed ${cfg.name}`, err);
+      continue;
+    }
+
+    // 🔥 tag section
+    raw = raw.map(r => ({ ...r, __SECTION: cfg.name }));
+    ALL_RAW_DATA = ALL_RAW_DATA.concat(raw);
+
+    /* ===== SUMMARY PER SECTION (CHART TETAP ADA) ===== */
+    ['daily','weekly','monthly'].forEach(mode=>{
+      const filtered = filterByTime(raw, mode);
+      renderSummary(`${cfg.name}-${mode}`, filtered);   // ✅ chart summary
+      renderHeatmap(`${cfg.name}-${mode}`, filtered);
+    });
+  }
+
+  /* ================= TOP 5 ALL LINE ================= */
+  renderTop5AllLine('daily');
+
+/* ================= TREND PER LINE – 3 SECTION ================= */
+const PRODUCTION_LINES = [
+  'LINE 1','LINE 2','LINE 3','LINE 4','LINE 5','LINE 6'
+];
+
+const SECTIONS = DATA_SECTIONS
+  .filter(s => s.url && s.url.startsWith('http'))
+  .map(s => s.name);
+
+PRODUCTION_LINES.forEach(line=>{
+  ['daily','weekly','monthly'].forEach(mode=>{
+
+    SECTIONS.forEach(section=>{
+      const filtered = filterByTime(
+        ALL_RAW_DATA.filter(r =>
+          r.__SECTION === section && r.LINE === line
+        ),
+        mode
+      );
+
+      const baseId = `trend-${line.replace(' ','')}-${mode}-${section}`;
+      
+      renderMiniSummary(`${baseId}-summary`, filtered);
+      renderTrendTableTop5(baseId, filtered);
+      renderHeatmap(baseId, filtered);
+
+    });
+
+  });
+});
+
+  /* ================= STATUS BAR ================= */
+  const now = new Date();
+  const next = new Date(now.getTime() + settings.dataRefresh * 60000);
+  document.getElementById('statusText').innerText =
+    `Last Update: ${now.toLocaleTimeString()} | Next Update: ${next.toLocaleTimeString()}`;
+}
+
+
+function applyDataRefresh(){
+  clearInterval(refreshTimer);
+  refreshTimer=setInterval(refreshDataOnly,settings.dataRefresh*60000);
+}
+
+/* ================= SETTINGS ================= */
+function openSettings(){
+  dataRefreshInput.value=settings.dataRefresh;
+  swipeDelayInput.value=settings.swipeDelay;
+  tdrGreenInput.value=settings.tdrGreen;
+  tdrYellowInput.value=settings.tdrYellow;
+  url1.value=settings.urls[0];
+  url2.value=settings.urls[1];
+  url3.value=settings.urls[2];
+  settingsPopup.style.display='block';
+}
+function closeSettings(){
+  settingsPopup.style.display='none';
+}
+function saveSettings(){
+  settings.dataRefresh=Number(dataRefreshInput.value);
+  settings.swipeDelay=Number(swipeDelayInput.value);
+  settings.tdrGreen=Number(tdrGreenInput.value);
+  settings.tdrYellow=Number(tdrYellowInput.value);
+  settings.urls=[url1.value,url2.value,url3.value];
+  localStorage.dashboardSettings=JSON.stringify(settings);
+  location.reload();
+}
+
+/* ================= INIT ================= */
+(async function init(){
+  await buildDashboardOnce();   // bikin slide & swiper SEKALI
+  await refreshDataOnly();      // load data
+  applyDataRefresh();           // refresh berkala
+})();
+</script>
+
+</body>
+</html>
