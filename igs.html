@@ -82,10 +82,13 @@
         return newRow;
       });
 
-      fetch('https://script.google.com/macros/s/AKfycbzWP7EJ2hSZSbLJT3oY7_kw88qB1h9ydC4b8vsa3NYhes2vijOQScYjlYfaw5OHdbuSfg/exec', { // Ganti endpoint Apps Script lo
+      const formData = new FormData();
+      formData.append("qcdata", JSON.stringify(onlyData));
+
+      // Ganti URL di bawah dengan endpoint Google Apps Script milik kamu!
+      fetch('https://script.google.com/macros/s/AKfycbwMst39p3hyTQKBfQ08e59mr5XreKBMnr7G6KIADRFnb29wQxQDsJw8nOiepuItO921JQ/exec', {
         method: 'POST',
-        headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({data: onlyData})
+        body: formData
       })
       .then(res => res.text())
       .then(txt => alert(txt))
