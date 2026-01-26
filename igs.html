@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Upload QC Data (Tanpa Header)</title>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+  <style>
+    body { font-family: Arial, sans-serif; background: #f8fbff; }
+    table { border-collapse: collapse; margin-top: 15px; }
+    td, th { border: 1px solid #aaa; padding: 4px 9px; font-size: 0.98em; }
+    th { background: #d6e7f5; }
+    #preview { max-width: 98vw; overflow-x: auto; }
+    #upload-btn { margin: 8px 0 0 0; }
+  </style>
+</head>
+<body>
+  <h2>Upload Laporan QC (Excel/CSV)</h2>
+  <input type="file" id="file-input" accept=".xlsx,.xls,.csv"/>
+  <button id="upload-btn" disabled>Upload</button>
+  <div id="preview"></div>
+
+  <script>
+    let parsedData = null;
+    let headers = [];
+    let dateColIdx = -1;
+
+    function excelDateToJSDate(serial) {
+      if (typeof serial !== "number") return serial;
+      var utc_days = Math.floor(serial - 25569);
+      var utc_value = utc_days * 86400;
+      var date_info = new Date(utc_value * 1000);
+      let day = String(date_info.getDate()).padStart(2,"0");
+      let month = String(date_info.getMonth()+1).padStart(2,"0");
+      let year = date_info.getFullYear();
+      return `${day}/${month}/${year}`;
+    }
+
+    document.getElementById('file-input').addEventListener('change', function(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        let data = e.target.result;
+        let workbook = XLSX.read(data, {type: 'binary'});
+        let sheetName = workbook.SheetNames[0];
+        let sheet = workbook.Sheets[sheetName];
+        parsedData = XLSX.utils.sheet_to_json(sheet, {header:1, raw:true});
+
+        // Detect index of header/date col
+        headers = parsedData[0].map(h => String(h).trim().toUpperCase());
+        dateColIdx = headers.findIndex(h => h === "DATE");
+
+        // Preview table (show header + data)
+        let html = "<table><thead><tr>";
+        parsedData[0].forEach(cell => html += `<th>${cell || ""}</th>`);
+        html += "</tr></thead><tbody>";
+        parsedData.slice(1).forEach(row => {
+          html += "<tr>";
+          row.forEach((cell, j) => {
+            if (j === dateColIdx && !isNaN(cell) && cell !== "") {
+              cell = excelDateToJSDate(Number(cell));
+            }
+            html += `<td>${cell || ""}</td>`;
+          });
+          html += "</tr>";
+        });
+        html += "</tbody></table>";
+        document.getElementById('preview').innerHTML = html;
+
+        document.getElementById('upload-btn').disabled = false;
+      };
+      reader.readAsBinaryString(file);
+    });
+
+    // Upload TANPA HEADER (hanya data, mulai baris ke-2)
+    document.getElementById('upload-btn').addEventListener('click', function() {
+      if (!parsedData) return alert("No data!");
+      let onlyData = parsedData.slice(1).map(row => {
+        let newRow = [...row];
+        if (dateColIdx >= 0 && !isNaN(newRow[dateColIdx]) && newRow[dateColIdx] !== "") {
+          newRow[dateColIdx] = excelDateToJSDate(Number(newRow[dateColIdx]));
+        }
+        return newRow;
+      });
+
+      fetch('https://script.google.com/macros/s/AKfycbzWP7EJ2hSZSbLJT3oY7_kw88qB1h9ydC4b8vsa3NYhes2vijOQScYjlYfaw5OHdbuSfg/exec', { // Ganti endpoint Apps Script lo
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({data: onlyData})
+      })
+      .then(res => res.text())
+      .then(txt => alert(txt))
+      .catch(err => alert("Upload error: " + err));
+    });
+  </script>
+</body>
+</html>
